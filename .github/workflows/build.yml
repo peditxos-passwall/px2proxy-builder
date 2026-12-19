@@ -1,0 +1,49 @@
+name: build-and-release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Windows NSIS installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source (peditx/px2proxy)
+        uses: actions/checkout@v4
+        with:
+          repository: peditx/px2proxy
+          token: ${{ secrets.PEDITX_TOKEN }}
+      - name: Rust stable
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Build installer
+        run: cargo tauri build
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: px2proxy-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+      - name: Create GitHub Release on peditx/px2proxy
+        if: ${{ github.event.inputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.PEDITX_TOKEN }}
+        run: |
+          gh release create ${{ github.event.inputs.tag }} `
+            src-tauri/target/release/bundle/nsis/*.exe `
+            --repo peditx/px2proxy `
+            --title "px2proxy ${{ github.event.inputs.tag }}" `
+            --notes "Windows NSIS installer – built by CI on peditxos-passwall/px2proxy-builder"
+        shell: pwsh
