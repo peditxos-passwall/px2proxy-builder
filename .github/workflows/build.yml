@@ -25,24 +25,6 @@ jobs:
       - name: Fix unavailable tendril lock pin
         working-directory: src-tauri
         run: cargo update -p tendril --precise 0.5.1
-      # px2proxy main (v0.6.0) does not compile: models.rs uses undeclared
-      # `changed` (E0425) in ensure_node_socks_ports and then discards the
-      # favorite-pruning result. Patch the checked-out source until upstream
-      # is fixed; fail loudly if the pattern is gone so this can be removed.
-      - name: Patch models.rs undeclared changed variable
-        shell: pwsh
-        run: |
-          $path = "src-tauri/src/models.rs"
-          $src = (Get-Content -Raw $path).Replace("`r`n", "`n")
-          $old1 = "changed |= self.node_favorites.len()!=fav_before;"
-          $new1 = "let changed = self.node_favorites.len()!=fav_before;"
-          $old2 = "self.node_socks_ports = keep;`n        self.node_socks_ports != before"
-          $new2 = "self.node_socks_ports = keep;`n        changed || self.node_socks_ports != before"
-          if (-not $src.Contains($old1)) { throw "models.rs patch pattern 1 not found; upstream may be fixed - remove this step" }
-          if (-not $src.Contains($old2)) { throw "models.rs patch pattern 2 not found; upstream may be fixed - remove this step" }
-          $src = $src.Replace($old1, $new1).Replace($old2, $new2)
-          Set-Content -NoNewline -Path $path -Value $src
-          Write-Host "Patched models.rs changed variable"
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
