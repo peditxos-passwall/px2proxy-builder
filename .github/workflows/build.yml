@@ -39,6 +39,13 @@ jobs:
           cache: npm
       - name: Install frontend dependencies
         run: npm ci
+      - name: Run frontend tests
+        run: npm test
+      - name: Run Rust tests
+        working-directory: src-tauri
+        env:
+          SINGBOX_BIN: ${{ github.workspace }}/src-tauri/resources/cores/sing-box-extended.exe
+        run: cargo test --lib
       - name: Clear stale NSIS tools and bundle output
         shell: pwsh
         run: |
